@@ -16,9 +16,20 @@
 
 ## 自动发现
 
-`detect: true`（默认）且 `packages` 为空时，宿主扫描当前 profile 的 `package.json` 依赖，挑出 `dsh-*` 包，读它们各自的 `repository` URL。也就是说：在这个 profile 里发布的 dsh 插件会自动出现，零配置。
+`detect: true`（默认）时，宿主会扫描它启动时带的 profile 目录（`host.js <app.asar> <profileDir> <resources>`；`DSH_PROFILE_DIR` 只注入子 shell，不能作为依据）。它会读取 profile `package.json` 的依赖（不限于 `dsh-*` 前缀），把 `link:` / `file:` / `workspace:` 形式的依赖解析到真实目录，再读那个目录自己的 `package.json` 拿到真正的 `name`、`version` 和 `repository.url`；同时扫描 `node_modules` 与 `dsh.profile.bundles`。看起来像你自己项目的包（`dsh-*` 名字、`dsh` 字段、`dsh-plugin` 关键字，或显式 link 进来的目录）会自动成为统计对象。如果连 profile 都定位不到，会兜底扫描 `~/.dsh/profiles` 下所有现有 profile。
 
-显式配置永远优先：
+## 手动添加统计对象
+
+打开面板，点「添加对象」：填 npm 包名（`dsh-repo-stats`、`@scope/pkg`）或 GitHub 仓库（`owner/name`、完整 URL、`gh:owner/name`）。也可以用 RPC 管理：
+
+```js
+ctx.connection.rpc.call('/api', 'repoStats/track', { args: { npm: 'dsh-repo-stats', github: 'LISHUANGXI1412/dsh-repo-stats' } })
+ctx.connection.rpc.call('/api', 'repoStats/untrack', { args: { npm: 'dsh-repo-stats' } })
+```
+
+手动条目会持久化到 `~/.dsh/repo-stats/tracked.json`；同一个包同时被手动和自动发现时，以手动项为准。面板没有任何数据显示时一定会说明原因（找不到 profile / 自动探测已关闭 / 自动探测失败 / 没有候选项 / 还没有加入统计），并给出添加表单和已探测到插件的「加入统计」按钮——不会静默空白。即使 `detect: false`，空状态也会做一次只读扫描并列出本地插件，可以一键加入，但不会自动计入统计。
+
+显式配置优先，并会关闭自动探测：
 
 ```yaml
 - insert:
@@ -31,17 +42,20 @@
             github: owner/some-repo
           - github: owner/another-repo
         refreshMinutes: 30
+        # profileDir: /path/to/profile   # 仅在启动参数发现失败时需要
 ```
 
 | 字段 | 默认 | 含义 |
 |---|---|---|
-| `detect` | `true` | `packages` 为空时自动发现已安装的 `dsh-*` 包 |
+| `detect` | `true` | `packages` 为空时自动发现已安装/已链接的插件 |
 | `packages` | `[]` | `{ npm?, github? }` 行；`github` 可写 `owner/name` 或完整 URL |
 | `refreshMinutes` | `30` | 距上次抓取至少多久才重新请求上游 |
+| `profileDir` | 自动 | 显式指定要扫描的 profile，覆盖启动参数发现 |
 
 ## 存储
 
 - `~/.dsh/repo-stats/history.jsonl` —— 只追加的采样，每行一个 JSON。
+- `~/.dsh/repo-stats/tracked.json` —— 手动统计对象，原子重写。
 - 解析时跳过损坏行，所以写到一半崩溃不会毁掉已有历史。
 - 除上面那几个上游请求外，没有任何数据离开本机。
 

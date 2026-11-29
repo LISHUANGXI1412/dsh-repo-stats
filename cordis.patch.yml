@@ -3,9 +3,15 @@
 #
 # Config:
 #   packages        explicit [ { npm?, github? } ] rows; `github` is "owner/name"
-#   detect          when true and `packages` is empty, scan the installed profile
-#                   package.json for dsh-* plugins and use their repository URLs
+#   detect          when true (default) and `packages` is empty, scan the profile
+#                   directory from the Host launch arguments, resolve link:/file:/
+#                   workspace: dependencies to their real package.json, scan
+#                   node_modules and dsh.profile.bundles, and count the plugins found
 #   refreshMinutes  minimum age before a snapshot refetches upstream (default 30)
+#   profileDir      optional explicit profile to scan when launch-arg discovery fails
+#
+# Manually tracked objects live in ~/.dsh/repo-stats/tracked.json and are managed
+# from the panel or the repoStats/track + repoStats/untrack RPC methods.
 - insert:
     - id: repo-stats
       name: dsh-repo-stats

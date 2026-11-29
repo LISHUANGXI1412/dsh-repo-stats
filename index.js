@@ -19,6 +19,9 @@ export function apply(ctx, config = {}) {
         packages: config.packages,
         detect: config.detect,
         refreshMinutes: config.refreshMinutes,
+        // Optional override: without it the Host resolves the profile from its
+        // launch arguments (DSH_PROFILE_DIR is not present in the Host process).
+        profileDir: config.profileDir,
       })
     })
     .catch((error) => {

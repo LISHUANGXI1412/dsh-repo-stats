@@ -1,7 +1,8 @@
 // dsh-repo-stats — Web client half.
-// Lives in the conversation View tab row. Data: repoStats/snapshot and
-// repoStats/refresh. The host decides when to refetch upstream; this panel only
-// renders whatever history exists.
+// Lives in the conversation View tab row. Data: repoStats/snapshot,
+// repoStats/refresh, repoStats/track and repoStats/untrack. The host decides
+// when to refetch upstream; this panel renders whatever history exists and is
+// responsible for never showing an unexplained blank state.
 window.__ModuleLoader__.load({
   id: 'dsh-repo-stats',
   factory(require) {
@@ -18,8 +19,33 @@ window.__ModuleLoader__.load({
       paused: 'Paused',
       updated: 'updated',
       never: 'not fetched yet',
-      empty: 'Nothing detected yet.',
-      emptyHint: 'Add rows under config.packages (npm package name and/or owner/repo), or publish a dsh-* plugin in this profile so it is detected automatically.',
+      emptyTitle: 'No stats objects yet',
+      emptyHint: 'You can also add rows under config.packages (npm package name and/or owner/repo) in cordis.patch.yml.',
+      reason_detectDisabled: 'Auto-detection is off and no object has been added yet.',
+      reason_detectUnavailable: 'The Host cannot run auto-detection right now.',
+      reason_detectFailed: 'Auto-detection failed:',
+      reason_noProfile: 'No DSH profile directory was found, so local plugins could not be scanned.',
+      reason_noCandidates: 'The profile was scanned, but no installed package looks like one of yours (no dsh-* plugin, no dsh-plugin keyword, no GitHub repository).',
+      reason_notTracked: 'Local plugins were found, but none is under stats yet.',
+      reason_trackedOnly: 'A stats object is tracked, but it has no usable npm or GitHub identity yet.',
+      reason_unknown: 'No stats object is available and the reason could not be determined.',
+      candidatesTitle: 'Found in this profile — add one:',
+      pinTitle: 'Local plugins (pin as manual):',
+      pin: 'Pin',
+      track: 'Track',
+      tracking: 'Adding…',
+      untrack: 'Remove',
+      untracking: 'Removing…',
+      manualBadge: 'manual',
+      autoBadge: 'auto',
+      addTitle: 'Add a stats object',
+      addToggle: 'Add object',
+      npmPlaceholder: 'npm package, e.g. dsh-repo-stats',
+      ghPlaceholder: 'GitHub repo, e.g. owner/name',
+      add: 'Add',
+      adding: 'Adding…',
+      addError: 'Could not add:',
+      removeError: 'Could not remove:',
       weekly: 'Downloads · 7d',
       monthly: 'Downloads · 30d',
       stars: 'Stars',
@@ -48,8 +74,33 @@ window.__ModuleLoader__.load({
       paused: '已暂停',
       updated: '更新于',
       never: '尚未抓取',
-      empty: '还没有可统计的对象。',
-      emptyHint: '在 config.packages 里加行（npm 包名 和/或 owner/repo），或者本 profile 里已发布的 dsh-* 插件会被自动发现。',
+      emptyTitle: '还没有可统计的对象',
+      emptyHint: '也可以在 cordis.patch.yml 的 config.packages 里加行（npm 包名 和/或 owner/repo）。',
+      reason_detectDisabled: '自动探测已关闭，而且还没有手动加入任何对象。',
+      reason_detectUnavailable: '宿主当前无法执行自动探测。',
+      reason_detectFailed: '自动探测失败：',
+      reason_noProfile: '没有找到 DSH profile 目录，所以无法扫描本地插件。',
+      reason_noCandidates: '已扫描 profile，但没有发现像你自己项目的已安装包（没有 dsh-* 插件、没有 dsh-plugin 关键字、也没有 GitHub 仓库地址）。',
+      reason_notTracked: '发现了本地插件，但还没有加入统计。',
+      reason_trackedOnly: '已记录的统计对象还没有可用的 npm 或 GitHub 标识。',
+      reason_unknown: '当前没有可统计对象，而且无法确定具体原因。',
+      candidatesTitle: '在本地发现这些插件，点一下加入统计：',
+      pinTitle: '本地插件（可固定为手动）：',
+      pin: '固定',
+      track: '加入统计',
+      tracking: '正在加入…',
+      untrack: '移除',
+      untracking: '正在移除…',
+      manualBadge: '手动',
+      autoBadge: '自动',
+      addTitle: '添加统计对象',
+      addToggle: '添加对象',
+      npmPlaceholder: 'npm 包名，例如 dsh-repo-stats',
+      ghPlaceholder: 'GitHub 仓库，例如 owner/name',
+      add: '添加',
+      adding: '正在添加…',
+      addError: '添加失败：',
+      removeError: '移除失败：',
       weekly: '下载 · 7 天',
       monthly: '下载 · 30 天',
       stars: 'Star',
@@ -76,11 +127,15 @@ window.__ModuleLoader__.load({
       '.rs_btn { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 6px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; cursor: pointer; }',
       '.rs_btn:hover { background: rgba(127,127,127,.14); }',
       '.rs_btn:disabled { opacity: .45; cursor: default; }',
+      '.rs_btn_primary { border-color: rgba(56,189,248,.6); color: #38bdf8; }',
       '.rs_meta { font-size: 12px; opacity: .6; }',
       '.rs_grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }',
       '.rs_card { border: 1px solid rgba(127,127,127,.25); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }',
+      '.rs_card_head { display: flex; align-items: flex-start; gap: 8px; }',
+      '.rs_card_titles { min-width: 0; flex: 1; }',
       '.rs_card h3 { margin: 0; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
       '.rs_slug { font-size: 11px; opacity: .5; margin-top: 2px; }',
+      '.rs_badge { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(127,127,127,.3); opacity: .7; white-space: nowrap; }',
       '.rs_metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }',
       '.rs_metric { min-width: 0; }',
       '.rs_label { font-size: 10.5px; opacity: .55; letter-spacing: .02em; text-transform: uppercase; }',
@@ -91,8 +146,19 @@ window.__ModuleLoader__.load({
       '.rs_flat { opacity: .5; }',
       '.rs_spark { display: block; margin-top: 2px; }',
       '.rs_note { font-size: 11px; opacity: .5; line-height: 1.5; }',
-      '.rs_empty { padding: 22px 4px; font-size: 13px; opacity: .75; }',
-      '.rs_empty small { display: block; margin-top: 6px; opacity: .8; line-height: 1.6; }',
+      '.rs_empty { border: 1px dashed rgba(127,127,127,.35); border-radius: 10px; padding: 18px 16px; font-size: 13px; display: flex; flex-direction: column; gap: 10px; }',
+      '.rs_empty strong { font-size: 14px; }',
+      '.rs_empty small { display: block; opacity: .65; line-height: 1.6; }',
+      '.rs_empty_reason { opacity: .8; line-height: 1.6; }',
+      '.rs_candidates { display: flex; flex-direction: column; gap: 6px; }',
+      '.rs_details summary { cursor: pointer; opacity: .6; font-size: 11px; letter-spacing: .02em; text-transform: uppercase; }',
+      '.rs_details { margin-top: 4px; }',
+      '.rs_candidate { display: flex; align-items: center; gap: 10px; border: 1px solid rgba(127,127,127,.22); border-radius: 8px; padding: 7px 10px; }',
+      '.rs_candidate_main { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
+      '.rs_candidate_name { font-weight: 600; }',
+      '.rs_form { border: 1px solid rgba(127,127,127,.25); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }',
+      '.rs_form_row { display: flex; gap: 8px; flex-wrap: wrap; }',
+      '.rs_input { font: inherit; font-size: 12px; padding: 5px 9px; border-radius: 6px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; min-width: 200px; flex: 1; }',
       '.rs_err { padding: 9px 12px; border-radius: 8px; background: rgba(239,68,68,.12); color: #ef4444; font-size: 12px; }',
     ].join('\n')
 
@@ -111,8 +177,8 @@ window.__ModuleLoader__.load({
     }
 
     function makeApi(ctx) {
-      function call(method) {
-        return ctx.connection.rpc.call('/api', 'repoStats/' + method, { args: {} }).then(
+      function call(method, args) {
+        return ctx.connection.rpc.call('/api', 'repoStats/' + method, { args: args || {} }).then(
           function (response) {
             if (response && response.ok) return response.value
             const error = new Error(response && response.error ? response.error.message : 'repo stats call failed')
@@ -132,10 +198,16 @@ window.__ModuleLoader__.load({
       }
       return {
         snapshot: function () {
-          return call('snapshot')
+          return call('snapshot', {})
         },
         refresh: function () {
-          return call('refresh')
+          return call('refresh', {})
+        },
+        track: function (input) {
+          return call('track', input || {})
+        },
+        untrack: function (input) {
+          return call('untrack', input || {})
         },
       }
     }
@@ -212,7 +284,30 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         { className: 'rs_card' },
-        h('div', null, h('h3', { title: title }, title), row.github && row.npm ? h('div', { className: 'rs_slug' }, row.github) : null),
+        h(
+          'div',
+          { className: 'rs_card_head' },
+          h(
+            'div',
+            { className: 'rs_card_titles' },
+            h('h3', { title: title }, title),
+            row.github && row.npm ? h('div', { className: 'rs_slug' }, row.github) : null,
+          ),
+          row.manual ? h('span', { className: 'rs_badge' }, t('manualBadge')) : null,
+          row.auto && !row.manual ? h('span', { className: 'rs_badge' }, t('autoBadge')) : null,
+          row.manual
+            ? h(
+                'button',
+                {
+                  className: 'rs_btn',
+                  type: 'button',
+                  disabled: props.busy,
+                  onClick: function () { props.onUntrack(row) },
+                },
+                props.busy ? t('untracking') : t('untrack'),
+              )
+            : null,
+        ),
         h(
           'div',
           { className: 'rs_metrics' },
@@ -227,6 +322,98 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function AddForm(props) {
+      const t = props.t
+      const [npm, setNpm] = React.useState('')
+      const [github, setGithub] = React.useState('')
+      const submit = function (event) {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault()
+        const input = {}
+        if (npm.trim()) input.npm = npm.trim()
+        if (github.trim()) input.github = github.trim()
+        if (!input.npm && !input.github) return
+        props.onSubmit(input).then(function (ok) {
+          if (ok) {
+            setNpm('')
+            setGithub('')
+          }
+        })
+      }
+      return h(
+        'form',
+        { className: 'rs_form', onSubmit: submit },
+        h('div', { className: 'rs_label' }, t('addTitle')),
+        h(
+          'div',
+          { className: 'rs_form_row' },
+          h('input', {
+            className: 'rs_input',
+            value: npm,
+            placeholder: t('npmPlaceholder'),
+            onChange: function (event) { setNpm(event.target.value) },
+          }),
+          h('input', {
+            className: 'rs_input',
+            value: github,
+            placeholder: t('ghPlaceholder'),
+            onChange: function (event) { setGithub(event.target.value) },
+          }),
+          h(
+            'button',
+            { className: 'rs_btn rs_btn_primary', type: 'submit', disabled: props.busy },
+            props.busy ? t('adding') : t('add'),
+          ),
+        ),
+        props.error ? h('div', { className: 'rs_note' }, t('addError') + ' ' + props.error) : null,
+      )
+    }
+
+    function Candidates(props) {
+      const t = props.t
+      if (!props.candidates.length) return null
+      return h(
+        'div',
+        { className: 'rs_candidates' },
+        props.title ? h('div', { className: 'rs_label' }, props.title) : null,
+        props.candidates.map(function (candidate) {
+          const key = candidate.npm || candidate.github || candidate.name
+          const input = {}
+          if (candidate.npm) input.npm = candidate.npm
+          if (candidate.github) input.github = candidate.github
+          return h(
+            'div',
+            { className: 'rs_candidate', key: key },
+            h(
+              'div',
+              { className: 'rs_candidate_main', title: candidate.dir || '' },
+              h('span', { className: 'rs_candidate_name' }, candidate.name || key),
+              candidate.version ? h('span', { className: 'rs_slug' }, ' v' + candidate.version) : null,
+              candidate.repository ? h('span', { className: 'rs_slug' }, ' · ' + candidate.repository) : null,
+            ),
+            h(
+              'button',
+              {
+                className: 'rs_btn rs_btn_primary',
+                type: 'button',
+                disabled: props.pending === key,
+                onClick: function () { props.onTrack(input, key) },
+              },
+              props.pending === key ? t('tracking') : t(props.actionLabel || 'track'),
+            ),
+          )
+        }),
+      )
+    }
+
+    function reasonText(t, reason) {
+      if (!reason) return ''
+      const key = 'reason_' + String(reason.code || 'unknown')
+      let text = t(key, '')
+      if (!text || text === key) text = t('reason_unknown')
+      if (reason.code === 'detectFailed' && reason.message) text = text + ' ' + reason.message
+      return text
+    }
+
     function Panel(props) {
       const api = props.api
       const t = props.t
@@ -234,6 +421,10 @@ window.__ModuleLoader__.load({
       const [error, setError] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
       const [paused, setPaused] = React.useState(false)
+      const [addOpen, setAddOpen] = React.useState(false)
+      const [formBusy, setFormBusy] = React.useState(false)
+      const [formError, setFormError] = React.useState(null)
+      const [pending, setPending] = React.useState(null)
 
       const load = React.useCallback(function () {
         return api
@@ -284,11 +475,64 @@ window.__ModuleLoader__.load({
           })
       }
 
+      const track = function (input, key) {
+        setPending(key)
+        return api
+          .track(input)
+          .then(function () {
+            return load()
+          })
+          .then(function () {
+            setPending(null)
+            setFormError(null)
+            return true
+          })
+          .catch(function (failure) {
+            setPending(null)
+            setFormError((failure && failure.message) || String(failure))
+            return false
+          })
+      }
+
+      const untrack = function (row) {
+        const key = 'untrack:' + (row.npm || row.github)
+        setPending(key)
+        api
+          .untrack({ npm: row.npm, github: row.github })
+          .then(function () {
+            return load()
+          })
+          .then(function () {
+            setPending(null)
+            setError(null)
+          })
+          .catch(function (failure) {
+            setPending(null)
+            setError({ code: failure && failure.code, message: t('removeError') + ' ' + ((failure && failure.message) || String(failure)) })
+          })
+      }
+
+      const doSubmit = function (input) {
+        setFormBusy(true)
+        return track(input, 'form').then(function (ok) {
+          setFormBusy(false)
+          return ok
+        })
+      }
+
       const packages = (data && data.packages) || []
+      const candidates = (data && data.candidates) || []
       const errors = (data && data.errors) || {}
+      const emptyReason = data && data.emptyReason
       const errorRows = Object.keys(errors).map(function (key) {
         return key + ': ' + errors[key]
       })
+
+      // The empty state always shows the add form: "nothing here" must come with
+      // an action, never a blank pane.
+      const addForm = addOpen || packages.length === 0
+        ? h(AddForm, { t: t, busy: formBusy, error: formError, onSubmit: doSubmit })
+        : null
 
       return h(
         'div',
@@ -299,6 +543,7 @@ window.__ModuleLoader__.load({
           { className: 'rs_bar' },
           h('button', { className: 'rs_btn', type: 'button', disabled: busy, onClick: doRefresh }, busy ? t('refreshing') : t('refresh')),
           h('button', { className: 'rs_btn', type: 'button', onClick: function () { setPaused(function (value) { return !value }) } }, paused ? t('paused') : t('live')),
+          h('button', { className: 'rs_btn', type: 'button', onClick: function () { setAddOpen(function (value) { return !value }) } }, t('addToggle')),
           h(
             'span',
             { className: 'rs_meta' },
@@ -310,11 +555,48 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'rs_err' }, error.code === 'HOST_NOT_LOADED' ? t('hostPending') : t('error') + ': ' + error.message)
           : null,
         errorRows.length ? h('div', { className: 'rs_err' }, errorRows.join(' · ')) : null,
+        addForm,
         packages.length === 0
-          ? h('div', { className: 'rs_empty' }, error ? null : t('empty'), h('small', null, t('emptyHint')))
-          : h('div', { className: 'rs_grid' }, packages.map(function (row) {
-              return h(Card, { key: (row.npm || '') + '|' + (row.github || ''), t: t, row: row })
-            })),
+          ? h(
+              'div',
+              { className: 'rs_empty' },
+              h('strong', null, t('emptyTitle')),
+              h('div', { className: 'rs_empty_reason' }, reasonText(t, emptyReason || (error ? null : { code: 'unknown' }))),
+              h(Candidates, {
+                t: t,
+                candidates: candidates,
+                pending: pending,
+                title: t('candidatesTitle'),
+                onTrack: track,
+              }),
+              h('small', null, t('emptyHint')),
+            )
+          : h(
+              'div',
+              null,
+              h(
+                'div',
+                { className: 'rs_grid' },
+                packages.map(function (row) {
+                  const key = (row.npm || '') + '|' + (row.github || '')
+                  return h(Card, {
+                    key: key,
+                    t: t,
+                    row: row,
+                    busy: pending === 'untrack:' + (row.npm || row.github),
+                    onUntrack: untrack,
+                  })
+                }),
+              ),
+              candidates.length > 0
+                ? h(
+                    'details',
+                    { className: 'rs_details' },
+                    h('summary', { className: 'rs_label' }, t('pinTitle') + ' (' + candidates.length + ')'),
+                    h(Candidates, { t: t, candidates: candidates, pending: pending, title: '', actionLabel: 'pin', onTrack: track }),
+                  )
+                : null,
+            ),
       )
     }
 
