@@ -1,0 +1,67 @@
+{
+  "name": "dsh-repo-stats",
+  "version": "0.1.0",
+  "description": "npm weekly downloads, GitHub stars and repository traffic for your own packages, with locally stored trends, in the DeepSeek Harness Web UI.",
+  "type": "module",
+  "main": "index.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LISHUANGXI1412/dsh-repo-stats"
+  },
+  "homepage": "https://github.com/LISHUANGXI1412/dsh-repo-stats#readme",
+  "bugs": {
+    "url": "https://github.com/LISHUANGXI1412/dsh-repo-stats/issues"
+  },
+  "author": "LISHUANGXI1412",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "npm",
+    "github",
+    "downloads",
+    "stars",
+    "traffic",
+    "analytics"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "index.js",
+    "lib/",
+    "client/",
+    "locale/*.json",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client/panel.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-typert-protocol": "0.2.1-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-connection"
+      ]
+    }
+  }
+}

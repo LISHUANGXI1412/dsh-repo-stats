@@ -1,0 +1,15 @@
+# dsh-repo-stats: npm downloads + GitHub stars/traffic for your own packages,
+# with a local time series so the panel can show a trend instead of one number.
+#
+# Config:
+#   packages        explicit [ { npm?, github? } ] rows; `github` is "owner/name"
+#   detect          when true and `packages` is empty, scan the installed profile
+#                   package.json for dsh-* plugins and use their repository URLs
+#   refreshMinutes  minimum age before a snapshot refetches upstream (default 30)
+- insert:
+    - id: repo-stats
+      name: dsh-repo-stats
+      config:
+        detect: true
+        packages: []
+        refreshMinutes: 30

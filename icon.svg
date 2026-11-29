@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Repo stats">
+  <rect x="1" y="1" width="30" height="30" rx="8" fill="#0f172a"/>
+  <rect x="6" y="19" width="4" height="7" rx="1.5" fill="#334155"/>
+  <rect x="12" y="15" width="4" height="11" rx="1.5" fill="#38bdf8"/>
+  <rect x="18" y="11" width="4" height="15" rx="1.5" fill="#38bdf8"/>
+  <rect x="24" y="17" width="4" height="9" rx="1.5" fill="#22c55e"/>
+  <path d="M7 13l6-4 5 3 7-5" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21 7h4v4" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
