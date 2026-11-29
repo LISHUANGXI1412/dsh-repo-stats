@@ -52,6 +52,25 @@ Explicit configuration still wins and disables auto-detection:
 | `refreshMinutes` | `30` | minimum age before a snapshot refetches upstream |
 | `profileDir` | auto | explicit profile to scan, overriding launch-argument discovery |
 
+## Network and proxies
+
+The Host process inherits `HTTP_PROXY` / `HTTPS_PROXY` from the desktop shell. Pointing those at a local proxy kernel is common on this machine, but that kernel is reaped after an idle period; a proxy-aware client then fails with:
+
+```
+proxyconnect tcp: dial tcp 127.0.0.1:7897: connectex: No connection could be made because the target machine actively refused it
+```
+
+Direct connections still work, so this plugin does not use an environment proxy:
+
+- **HTTP calls** (`npm`, anonymous GitHub): `fetchJson` uses `node:https` with `agent: false` and never reads proxy variables. Failures are classified as `timeout`, `network` (unreachable), `HTTP 401` (auth), `HTTP 403` (forbidden), `HTTP 404` (npm package or GitHub repo missing), so the panel can say which one happened.
+- **`gh` calls** (GitHub stars when logged in, and traffic): the child process gets `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` (any case) removed and `NO_PROXY=api.github.com,github.com` plus any pre-existing entries. If it still fails with `proxyconnect` / `ECONNREFUSED`, it is retried once in the same proxy-free environment.
+- **Traffic needs more than network access.** Views/clones come from `gh api repos/{owner}/{repo}/traffic/*`, which requires the GitHub CLI to be installed, logged in, and to have push access to that repository. The panel distinguishes these cases:
+  - `gh` not installed → install it, then run `gh auth login`;
+  - `gh` not logged in → run `gh auth login`, verify with `gh auth status`;
+  - no push access (HTTP 403) → run `gh auth status` and switch to an account with write permission.
+
+One source failing never hides the others: the panel shows separate npm / GitHub / traffic status lines, and stars still render when traffic is unavailable (and vice versa). If your network genuinely requires a proxy to reach GitHub, this plugin will bypass it by design — direct connectivity is expected.
+
 ## Storage
 
 - `~/.dsh/repo-stats/history.jsonl` — append-only samples, one JSON object per line.

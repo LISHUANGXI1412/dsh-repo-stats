@@ -58,6 +58,22 @@ window.__ModuleLoader__.load({
       errorNpm: 'npm',
       errorGh: 'GitHub',
       errorTraffic: 'traffic',
+      sourceStatus: 'Data sources',
+      sourceOk: 'OK',
+      sourcePending: 'waiting for first fetch',
+      sourceTimeout: 'timed out — the network did not answer in time',
+      sourceNetwork: 'network unreachable — direct connection failed',
+      sourceAuth: 'authentication failed',
+      sourceForbidden: 'forbidden (no permission)',
+      sourceNotFound: 'not found',
+      sourceHttp: 'request failed',
+      sourceNpmNotFound: 'npm package not found — is it published?',
+      sourceRepoNotFound: 'GitHub repository not found — renamed or private?',
+      trafficGhMissing: 'Traffic needs the GitHub CLI (gh), which is not installed. Install it, then run `gh auth login`.',
+      trafficGhLogin: 'Traffic needs a gh login. Run `gh auth login`, then check `gh auth status`.',
+      trafficGhForbidden: 'Traffic needs push access to this repository. Run `gh auth status` and use an account with write permission.',
+      trafficProxy: 'The GitHub CLI could not reach GitHub even without a proxy. Check the network, then retry.',
+      trafficUnknown: 'The GitHub CLI failed.',
       noData: '—',
       history: 'History',
       hostPending: 'The Host half is not loaded yet. Restart DSH once after installing this plugin.',
@@ -113,6 +129,22 @@ window.__ModuleLoader__.load({
       errorNpm: 'npm',
       errorGh: 'GitHub',
       errorTraffic: '流量',
+      sourceStatus: '数据源',
+      sourceOk: '正常',
+      sourcePending: '等待首次抓取',
+      sourceTimeout: '请求超时——网络没有按时响应',
+      sourceNetwork: '网络不可达——直连失败',
+      sourceAuth: '鉴权失败',
+      sourceForbidden: '无权限',
+      sourceNotFound: '未找到',
+      sourceHttp: '请求失败',
+      sourceNpmNotFound: 'npm 包不存在——还没发布？',
+      sourceRepoNotFound: 'GitHub 仓库不存在——改名了还是私有？',
+      trafficGhMissing: '流量数据需要 GitHub CLI（gh），但没装。安装后运行 `gh auth login`。',
+      trafficGhLogin: '流量数据需要 gh 登录。运行 `gh auth login`，再用 `gh auth status` 检查。',
+      trafficGhForbidden: '流量数据需要对该仓库的 push 权限。用 `gh auth status` 确认当前账号有写权限。',
+      trafficProxy: 'gh 在去掉代理后仍连不上 GitHub。检查网络后重试。',
+      trafficUnknown: 'gh 命令执行失败。',
       noData: '—',
       history: '历史',
       hostPending: '宿主侧尚未加载。安装本插件后需要重启一次 DSH。',
@@ -160,6 +192,13 @@ window.__ModuleLoader__.load({
       '.rs_form_row { display: flex; gap: 8px; flex-wrap: wrap; }',
       '.rs_input { font: inherit; font-size: 12px; padding: 5px 9px; border-radius: 6px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; min-width: 200px; flex: 1; }',
       '.rs_err { padding: 9px 12px; border-radius: 8px; background: rgba(239,68,68,.12); color: #ef4444; font-size: 12px; }',
+      '.rs_sources { display: flex; flex-direction: column; gap: 3px; border: 1px solid rgba(127,127,127,.2); border-radius: 8px; padding: 8px 12px; }',
+      '.rs_source { display: flex; gap: 10px; font-size: 11.5px; align-items: baseline; }',
+      '.rs_source_name { min-width: 62px; font-weight: 600; opacity: .8; }',
+      '.rs_source_ok { color: #22c55e; }',
+      '.rs_source_bad { color: #ef4444; }',
+      '.rs_source_pending { opacity: .5; }',
+      '.rs_source_msg { opacity: .85; line-height: 1.5; }',
     ].join('\n')
 
     function makeT(ctx) {
@@ -414,6 +453,52 @@ window.__ModuleLoader__.load({
       return text
     }
 
+    /**
+     * One localized, actionable line per data source. Traffic failures from `gh`
+     * are split into missing CLI / not logged in / no push access, each with the
+     * command the user should run next.
+     */
+    function describeSourceError(t, source, info) {
+      const kind = info && info.kind
+      const message = info && info.message ? String(info.message) : ''
+      if (source === 'traffic') {
+        if (kind === 'gh-not-installed') return t('trafficGhMissing')
+        if (kind === 'gh-not-authenticated') return t('trafficGhLogin')
+        if (kind === 'gh-forbidden') return t('trafficGhForbidden')
+        if (kind === 'gh-proxy' || kind === 'network') return t('trafficProxy')
+        if (kind === 'timeout') return t('sourceTimeout')
+        if (kind === 'gh-unknown' || kind === 'gh-bad-response') return t('trafficUnknown') + (message ? ' · ' + message : '')
+      }
+      if (kind === 'timeout') return t('sourceTimeout')
+      if (kind === 'network') return t('sourceNetwork') + (message ? ' · ' + message : '')
+      if (kind === 'auth') return t('sourceAuth') + (message ? ' · ' + message : '')
+      if (kind === 'forbidden') return t('sourceForbidden') + (message ? ' · ' + message : '')
+      if (kind === 'not-found') {
+        const label = source === 'npm' ? t('sourceNpmNotFound') : t('sourceRepoNotFound')
+        return label + (message ? ' · ' + message : '')
+      }
+      const fallback = message || t('sourceHttp')
+      return fallback
+    }
+
+    function SourceStatus(props) {
+      const t = props.t
+      const sources = props.sources
+      if (!sources.length) return null
+      return h(
+        'div',
+        { className: 'rs_sources' },
+        sources.map(function (source) {
+          return h(
+            'div',
+            { className: 'rs_source', key: source.key },
+            h('span', { className: 'rs_source_name' }, source.label),
+            h('span', { className: 'rs_source_msg ' + source.className }, source.text),
+          )
+        }),
+      )
+    }
+
     function Panel(props) {
       const api = props.api
       const t = props.t
@@ -523,9 +608,33 @@ window.__ModuleLoader__.load({
       const packages = (data && data.packages) || []
       const candidates = (data && data.candidates) || []
       const errors = (data && data.errors) || {}
+      const errorDetails = (data && data.errorDetails) || {}
       const emptyReason = data && data.emptyReason
-      const errorRows = Object.keys(errors).map(function (key) {
-        return key + ': ' + errors[key]
+      const fetched = Boolean(data && data.lastRefreshAt)
+
+      // Each source gets its own status line: one failing source never hides the
+      // others or replaces them with a single generic "fetch failed".
+      const sourceStatus = [
+        { key: 'npm', label: t('errorNpm') },
+        { key: 'github', label: t('errorGh') },
+        { key: 'traffic', label: t('errorTraffic') },
+      ].map(function (source) {
+        const detail = errorDetails[source.key]
+        const failure = errors[source.key]
+        if (failure) {
+          return {
+            key: source.key,
+            label: source.label,
+            className: 'rs_source_bad',
+            text: describeSourceError(t, source.key, detail || { message: failure }),
+          }
+        }
+        return {
+          key: source.key,
+          label: source.label,
+          className: fetched ? 'rs_source_ok' : 'rs_source_pending',
+          text: fetched ? t('sourceOk') : t('sourcePending'),
+        }
       })
 
       // The empty state always shows the add form: "nothing here" must come with
@@ -554,7 +663,7 @@ window.__ModuleLoader__.load({
         error
           ? h('div', { className: 'rs_err' }, error.code === 'HOST_NOT_LOADED' ? t('hostPending') : t('error') + ': ' + error.message)
           : null,
-        errorRows.length ? h('div', { className: 'rs_err' }, errorRows.join(' · ')) : null,
+        data ? h(SourceStatus, { t: t, sources: sourceStatus }) : null,
         addForm,
         packages.length === 0
           ? h(

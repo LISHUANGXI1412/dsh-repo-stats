@@ -52,6 +52,25 @@ ctx.connection.rpc.call('/api', 'repoStats/untrack', { args: { npm: 'dsh-repo-st
 | `refreshMinutes` | `30` | 距上次抓取至少多久才重新请求上游 |
 | `profileDir` | 自动 | 显式指定要扫描的 profile，覆盖启动参数发现 |
 
+## 网络与代理
+
+宿主进程会从桌面 shell 继承 `HTTP_PROXY` / `HTTPS_PROXY`。本机常把它们指向本地代理内核，而内核空闲一段时间会被回收，于是走代理的请求会报：
+
+```
+proxyconnect tcp: dial tcp 127.0.0.1:7897: connectex: No connection could be made because the target machine actively refused it
+```
+
+直连其实是通的，所以本插件不走环境代理：
+
+- **HTTP 请求**（npm、匿名 GitHub）：`fetchJson` 用 `node:https` + `agent: false` 直连，完全不读代理变量。失败会区分 `timeout`（超时）、`network`（网络不可达）、`HTTP 401`（鉴权）、`HTTP 403`（无权限）、`HTTP 404`（npm 包或 GitHub 仓库不存在），面板据此显示具体原因。
+- **`gh` 调用**（已登录时的 GitHub star、以及流量）：子进程环境里会删掉 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY`（大小写都删），并设置 `NO_PROXY=api.github.com,github.com`（保留已有条目）。如果仍报 `proxyconnect` / `ECONNREFUSED`，会在同样的无代理环境里重试一次。
+- **流量数据还需要权限**：views/clones 来自 `gh api repos/{owner}/{repo}/traffic/*`，要求 GitHub CLI 已安装、已登录，且对该仓库有 push 权限。面板会区分三种情况：
+  - 没装 `gh` → 装上后运行 `gh auth login`；
+  - `gh` 未登录 → 运行 `gh auth login`，再用 `gh auth status` 检查；
+  - 无 push 权限（HTTP 403）→ `gh auth status` 确认并换成有写权限的账号。
+
+一个数据源失败不会影响其它源：面板分别显示 npm / GitHub / 流量 三行状态；流量不可用时 star 仍然展示（反之亦然）。如果你的网络确实必须经过代理才能访问 GitHub，本插件会按设计绕过代理——它默认直连可用。
+
 ## 存储
 
 - `~/.dsh/repo-stats/history.jsonl` —— 只追加的采样，每行一个 JSON。
