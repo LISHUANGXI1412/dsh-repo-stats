@@ -14,8 +14,10 @@ export function apply(ctx, config = {}) {
   }
 
   import('./lib/remote.mjs')
-    .then((module) => {
-      ctx.plugin(module.RepoStatsRemoteService, {
+    .then(async (module) => {
+      // `await`: an activation failure (e.g. an incompatible typert protocol)
+      // must reject here instead of silently leaving the RPC service absent.
+      await ctx.plugin(module.RepoStatsRemoteService, {
         packages: config.packages,
         detect: config.detect,
         refreshMinutes: config.refreshMinutes,
